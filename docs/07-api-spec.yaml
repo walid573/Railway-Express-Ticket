@@ -1,0 +1,1202 @@
+openapi: 3.0.3
+info:
+  title: Railway Ticket Booking System REST API
+  version: 0.1.0
+  description: >-
+    Approved-baseline REST API for the railway booking showcase. This specification
+    is derived from docs/02-requirements.md (authoritative SRS),
+    docs/05-architecture.md and docs/06-database-design.md; it is not implemented
+    code. Client and server are independent repositories deployed as two Vercel
+    projects; this document is their authoritative contract. Auth uses BetterAuth
+    configured to issue JWT bearer tokens. Payment-provider fields remain deliberately
+    generic: exact SSLCommerz integration mechanics, notification header names and
+    signature algorithm are TBD, so no vendor-specific capability is assumed.
+    Cancellation, refunds and waitlist are out of scope. API version is declared in
+    info.version; no path-based versioning is used in the MVP. Breaking changes require an
+    update to this contract and to both repositories' contract tests (T-020).
+  contact:
+    name: Railway Express Tickets project
+servers:
+  - url: https://{host}/api
+    description: Vercel-hosted API (Express serverless function, separate server repo).
+    variables:
+      host:
+        default: example.vercel.app
+        description: Deployment host (TBD before deployment).
+
+tags:
+  - name: Auth
+    description: Registration, login and session handling.
+  - name: Search
+    description: Journey search and seat availability.
+  - name: Bookings
+    description: Reservation, booking visibility and lifecycle.
+  - name: Payments
+    description: Test-mode payment initiation and provider notifications.
+  - name: Admin
+    description: Operator and administrator operations.
+  - name: Internal
+    description: Scheduled/internal operations not exposed to public clients.
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      operationId: registerPassenger
+      summary: Register a passenger account
+      description: >-
+        Creates an account with the system-assigned passenger role. A client
+        cannot supply a role. Email is normalised to lowercase and must be unique.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Account created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Log in via BetterAuth and obtain a JWT bearer token
+      description: >-
+        Wrong credentials produce a generic failure. Session duration and
+        refresh behaviour are TBD in the SRS.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authenticated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /journeys:
+    get:
+      tags: [Search]
+      operationId: searchJourneys
+      summary: Search active journeys by origin, destination and travel date
+      description: >-
+        A journey is a dated service occurrence identified by code plus travel
+        date (see database design). Authentication may be optional; whether
+        search requires login is TBD in the SRS. No pagination is defined in the
+        MVP (small-scale assumption AS-06); adding limit/cursor parameters requires
+        a contract update (T-020).
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - name: origin
+          in: query
+          required: true
+          description: Origin station identifier or name (validation TBD).
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 120
+        - name: destination
+          in: query
+          required: true
+          description: Destination station identifier or name (validation TBD).
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 120
+        - name: travelDate
+          in: query
+          required: true
+          description: >-
+            Travel date in YYYY-MM-DD form. Time-zone handling is TBD.
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}-\d{2}$'
+      responses:
+        '200':
+          description: >-
+            Matching active journeys. An empty array is a valid result.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/JourneySummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /journeys/{journeyId}/seats:
+    get:
+      tags: [Search]
+      operationId: getSeatAvailability
+      summary: Get seat availability for one journey
+      description: >-
+        Availability is derived from current seat state, not a cached counter.
+        The passenger-selection method is TBD; this response exposes the list
+        of currently available seat numbers. A seat past its hold expiry but not
+        yet swept still counts as unavailable; availability never overstates capacity.
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/JourneyIdParam'
+      responses:
+        '200':
+          description: Current availability.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeatAvailability'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /bookings:
+    post:
+      tags: [Bookings]
+      operationId: createBooking
+      summary: Reserve one seat on a journey
+      description: >-
+        Creates a booking and atomically places the seat in HELD state. The fare
+        is snapshotted from the journey; no client-supplied amount is accepted.
+        A fully booked journey fails; there is no waitlist. The source of
+        passengerName/passengerEmail is unresolved: SRS AS-02 states the passenger
+        is the account holder while this request accepts client-supplied values (TBD).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBookingRequest'
+      responses:
+        '201':
+          description: Reservation created; seat held; first email event recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      tags: [Bookings]
+      operationId: listOwnBookings
+      summary: List bookings owned by the authenticated user
+      description: >-
+        Only records whose owner equals the verified JWT subject are returned.
+        Operator and admin users may also use this endpoint for their own bookings.
+        No pagination is defined in the MVP (AS-06); adding limit/cursor parameters
+        requires a contract update (T-020).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/BookingStatusFilter'
+      responses:
+        '200':
+          description: Own bookings.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /bookings/{bookingId}:
+    get:
+      tags: [Bookings]
+      operationId: getBooking
+      summary: Get one booking by id
+      description: >-
+        Accessible to the owner and authorised staff. A foreign or nonexistent
+        booking is refused as not found without revealing existence.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/BookingIdParam'
+      responses:
+        '200':
+          description: Booking detail including journey, seat, fare and status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /bookings/{bookingId}/payments:
+    post:
+      tags: [Payments]
+      operationId: initiatePayment
+      summary: Initiate test-mode payment for an unpaid booking
+      description: >-
+        The amount is taken from the stored booking fare. No client-supplied
+        amount, status or payment result is accepted. Only a RESERVED booking owned
+        by the caller may be used; PAYMENT_FAILED cannot be retried in MVP.
+        Provider session mechanics are TBD; the response fields are placeholders
+        for the provider reference and optional redirect/checkout URL.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/BookingIdParam'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InitiatePaymentRequest'
+      responses:
+        '201':
+          description: Payment session initiated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentInitiation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /payments/notifications:
+    post:
+      tags: [Payments]
+      operationId: receivePaymentNotification
+      summary: Receive and verify a payment provider notification
+      description: >-
+        Secure webhook endpoint. The signature must be verified against the raw
+        request body before any processing. The notification id is the dedupe
+        key: a duplicate is acknowledged without a second state change or email.
+        Amount and provider reference must match the stored payment record.
+        Unverified, mismatched, forged or client-sourced success never confirms
+        a booking. No refund or cancellation is performed. Verification precedes
+        ledger insertion: unverified notifications are not recorded. If a success
+        arrives after expiry, it is not auto-confirmed; it is recorded, flagged for
+        manual review and creates no refund (FR-051). A recorded success prevails
+        over a later verified failure (FR-054). Exact header names, signature
+        algorithm, payload mapping, rate limits and replay window are TBD (D-11, T-017).
+      security:
+        - paymentSignature: []
+      parameters:
+        - $ref: '#/components/parameters/PaymentNotificationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentNotification'
+      responses:
+        '200':
+          description: >-
+            Notification acknowledged. Duplicate deliveries also return 200 with
+            duplicate=true so the provider stops retrying.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookAcknowledgement'
+        '400':
+          description: Verification failed, malformed payload or amount mismatch.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /internal/expiry-sweep:
+    post:
+      tags: [Internal]
+      operationId: runExpirySweep
+      summary: Trigger the reservation expiry sweep
+      description: >-
+        Internal endpoint for the scheduled job. It is idempotent and safe to
+        re-run. It confirms bookings whose success is already recorded;
+        otherwise it expires unpaid reservations and releases seats atomically.
+        Exact internal credential mechanism is TBD.
+      security:
+        - internalAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '200':
+          description: Sweep completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpirySweepResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/journeys:
+    post:
+      tags: [Admin]
+      operationId: createJourney
+      summary: Create a journey (operator or admin)
+      description: >-
+        Seat count must be between 1 and 100. Origin/destination and time-order
+        validation details are TBD in the SRS.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateJourneyRequest'
+      responses:
+        '201':
+          description: Journey created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Journey'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/journeys/{journeyId}:
+    parameters:
+      - $ref: '#/components/parameters/JourneyIdParam'
+    patch:
+      tags: [Admin]
+      operationId: updateJourney
+      summary: Update a journey (operator or admin)
+      description: >-
+        Updating the fare does not change existing booking fares. Reducing seat
+        capacity below seats already held or confirmed is refused. Deactivation
+        hides the journey from search but does not affect existing bookings.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateJourneyRequest'
+      responses:
+        '200':
+          description: Journey updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Journey'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /admin/bookings:
+    get:
+      tags: [Admin]
+      operationId: listAllBookings
+      summary: View all bookings (operator or admin)
+      description: >-
+        Read-only staff view. Staff cannot change booking state through this API.
+        No pagination is defined in the MVP (AS-06); adding limit/cursor parameters
+        requires a contract update (T-020).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: journeyId
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+        - $ref: '#/components/parameters/BookingStatusFilter'
+      responses:
+        '200':
+          description: All matching bookings.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/users:
+    get:
+      tags: [Admin]
+      operationId: listUsers
+      summary: List users (admin only)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Users.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/users/{userId}/role:
+    patch:
+      tags: [Admin]
+      operationId: changeUserRole
+      summary: Change a user's role (admin only)
+      description: >-
+        Admin self-role-change and removal of the last admin are forbidden
+        (FR-008, BR-ADM-06) and are refused with 403. Exact "basic user management"
+        scope beyond listing users and changing roles is TBD.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleChangeRequest'
+      responses:
+        '200':
+          description: Role updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >-
+        JWT bearer token issued by BetterAuth. Signature, expiry, issuer and
+        audience are verified server-side. Role and ownership are never taken from
+        client input. BetterAuth version/config and JWT lifetime are TBD.
+    paymentSignature:
+      type: apiKey
+      in: header
+      name: X-Payment-Signature
+      description: >-
+        Placeholder for provider notification verification. The signature must
+        be checked against the raw request body before processing. Exact header
+        name and algorithm are TBD; no vendor-specific method is assumed.
+    internalAuth:
+      type: apiKey
+      in: header
+      name: X-Internal-Token
+      description: >-
+        Credential for scheduled/internal jobs. Exact mechanism is TBD.
+
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: >-
+        Client-generated key. Replaying the same key with the same canonical
+        request returns the cached response; the same key with a different
+        request hash is a conflict.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    PaymentNotificationId:
+      name: X-Payment-Notification-Id
+      in: header
+      required: true
+      description: >-
+        Provider notification identifier used as the idempotency/dedupe key.
+        Exact header name is TBD.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
+    JourneyIdParam:
+      name: journeyId
+      in: path
+      required: true
+      description: Journey identifier (MongoDB ObjectId as 24 hex characters).
+      schema:
+        type: string
+        pattern: '^[a-fA-F0-9]{24}$'
+    BookingIdParam:
+      name: bookingId
+      in: path
+      required: true
+      description: Booking identifier (MongoDB ObjectId as 24 hex characters).
+      schema:
+        type: string
+        pattern: '^[a-fA-F0-9]{24}$'
+    UserIdParam:
+      name: userId
+      in: path
+      required: true
+      description: User identifier (MongoDB ObjectId as 24 hex characters).
+      schema:
+        type: string
+        pattern: '^[a-fA-F0-9]{24}$'
+    BookingStatusFilter:
+      name: status
+      in: query
+      required: false
+      description: Optional booking status filter.
+      schema:
+        $ref: '#/components/schemas/BookingStatus'
+
+  responses:
+    BadRequest:
+      description: Validation error or malformed request.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Missing, invalid or expired credentials.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Authenticated but insufficient role or ownership.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Resource not found or not visible to the caller.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: >-
+        Business conflict, for example duplicate email, seat unavailable,
+        invalid booking state, idempotency-key mismatch or journey with bookings.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooManyRequests:
+      description: Rate limit exceeded.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalError:
+      description: Unexpected server failure.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Role:
+      type: string
+      enum: [passenger, operator, admin]
+      description: System-assigned role. Clients cannot supply this value.
+
+    BookingStatus:
+      type: string
+      enum: [RESERVED, PAYMENT_FAILED, CONFIRMED, EXPIRED]
+      description: Approved MVP states only; no cancelled or refund state exists.
+
+    PaymentStatus:
+      type: string
+      enum: [REQUIRES_PAYMENT, SUCCEEDED, FAILED, CANCELED]
+      description: >-
+        Payment record status. CANCELED is a provider notification outcome only; it is
+        not a booking cancellation or refund operation and does not change booking state.
+
+    User:
+      type: object
+      additionalProperties: false
+      required: [id, email, role, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/Role'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 128
+          description: "Approved policy: 8–128 characters; no complexity rule approved; value is hashed server-side."
+
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+
+    TokenResponse:
+      type: object
+      additionalProperties: false
+      required: [accessToken, tokenType]
+      properties:
+        accessToken:
+          type: string
+          description: JWT bearer token.
+        tokenType:
+          type: string
+          enum: [Bearer]
+        expiresIn:
+          type: integer
+          minimum: 1
+          description: Token lifetime in seconds. Duration is TBD.
+        refreshToken:
+          type: string
+          description: Absent in the MVP; included only if a refresh strategy is approved (SRS §9).
+
+    JourneySummary:
+      type: object
+      additionalProperties: true
+      description: >-
+        Shared journey fields. Additional properties are permitted here so that Journey
+        can extend this schema with audit fields via allOf without a validation conflict.
+      required: >-
+        [id, code, travelDate, origin, destination, departureAt, arrivalAt,
+        fareMinor, currency, seatCapacity, seatsAvailable, active]
+      properties:
+        id:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+        code:
+          type: string
+          minLength: 1
+          maxLength: 40
+        travelDate:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+        origin:
+          type: string
+          minLength: 1
+          maxLength: 120
+        destination:
+          type: string
+          minLength: 1
+          maxLength: 120
+        departureAt:
+          type: string
+          format: date-time
+        arrivalAt:
+          type: string
+          format: date-time
+        fareMinor:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Integer minor units; client cannot supply this for booking.
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+          description: Accepted values are TBD.
+        seatCapacity:
+          type: integer
+          minimum: 1
+          maximum: 100
+        seatsAvailable:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Derived from current seat states.
+        active:
+          type: boolean
+
+    Journey:
+      allOf:
+        - $ref: '#/components/schemas/JourneySummary'
+        - type: object
+          additionalProperties: false
+          required: [createdBy, createdAt, updatedAt]
+          properties:
+            createdBy:
+              type: string
+              pattern: '^[a-fA-F0-9]{24}$'
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
+    SeatAvailability:
+      type: object
+      additionalProperties: false
+      required: [journeyId, seatCapacity, seatsAvailable, availableSeats]
+      properties:
+        journeyId:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+        seatCapacity:
+          type: integer
+          minimum: 1
+          maximum: 100
+        seatsAvailable:
+          type: integer
+          minimum: 0
+          maximum: 100
+        availableSeats:
+          type: array
+          description: >-
+            Currently available seat numbers. Passenger selection is assumed;
+            system assignment is TBD.
+          items:
+            type: integer
+            minimum: 1
+            maximum: 100
+
+    CreateBookingRequest:
+      type: object
+      additionalProperties: false
+      required: [journeyId, seatNumber, passengerName, passengerEmail]
+      properties:
+        journeyId:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+        seatNumber:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: The seat to reserve; one seat per booking.
+        passengerName:
+          type: string
+          minLength: 1
+          maxLength: 120
+        passengerEmail:
+          type: string
+          format: email
+          maxLength: 254
+
+    Booking:
+      type: object
+      additionalProperties: false
+      required: >-
+        [id, userId, journey, seatNumber, passengerName, passengerEmail,
+        status, amountMinor, currency, reservedAt, expiresAt, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+        userId:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+        journey:
+          $ref: '#/components/schemas/JourneySummary'
+        seatNumber:
+          type: integer
+          minimum: 1
+          maximum: 100
+        passengerName:
+          type: string
+        passengerEmail:
+          type: string
+          format: email
+        status:
+          $ref: '#/components/schemas/BookingStatus'
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Snapshotted fare; immutable after reservation.
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+        reservedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: Hold duration is TBD.
+        confirmedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    InitiatePaymentRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Intentionally empty. The amount and currency come from the booking;
+        the client cannot supply payment status or amount.
+      properties: {}
+
+    PaymentInitiation:
+      type: object
+      additionalProperties: false
+      required: [paymentId, amountMinor, currency, status]
+      properties:
+        paymentId:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+        providerPaymentId:
+          type: string
+          nullable: true
+          description: Provider reference; format and mechanics are TBD.
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 0
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+        status:
+          $ref: '#/components/schemas/PaymentStatus'
+        checkoutUrl:
+          type: string
+          format: uri
+          nullable: true
+          description: >-
+            Present only if the provider flow supplies a redirect/session URL.
+            This capability is TBD and is not assumed.
+
+    PaymentNotification:
+      type: object
+      additionalProperties: false
+      required: [type, providerPaymentId, amountMinor, currency, status]
+      description: >-
+        Generic notification payload. Actual SSLCommerz field mapping and
+        verification method are TBD. This body is untrusted until its signature
+        is verified against the raw request body.
+      properties:
+        type:
+          type: string
+          minLength: 1
+          maxLength: 100
+        providerPaymentId:
+          type: string
+          minLength: 1
+          maxLength: 200
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 0
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+        status:
+          type: string
+          enum: [SUCCEEDED, FAILED, CANCELED]
+
+    WebhookAcknowledgement:
+      type: object
+      additionalProperties: false
+      required: [received, duplicate, bookingConfirmed]
+      properties:
+        received:
+          type: boolean
+        duplicate:
+          type: boolean
+          description: True when the notification id was already processed.
+        bookingConfirmed:
+          type: boolean
+          description: True when this delivery caused confirmation.
+        reviewRequired:
+          type: boolean
+          description: >-
+            True when a verified success arrived after expiry and was flagged for
+            manual review under FR-051; no state change and no refund.
+        reason:
+          type: string
+          nullable: true
+          description: >-
+            Present for ignored or flagged cases, for example mismatch, duplicate or
+            success after expiry. Aligns with the ledger outcome recorded in
+            docs/06-database-design.md §3.6.
+
+    ExpirySweepResult:
+      type: object
+      additionalProperties: false
+      required: [processed, confirmed, expired, failed]
+      properties:
+        processed:
+          type: integer
+          minimum: 0
+        confirmed:
+          type: integer
+          minimum: 0
+          description: Reservations confirmed because success was already recorded.
+        expired:
+          type: integer
+          minimum: 0
+        failed:
+          type: integer
+          minimum: 0
+          description: Sweep attempts that could not be completed.
+
+    CreateJourneyRequest:
+      type: object
+      additionalProperties: false
+      required: >-
+        [code, travelDate, origin, destination, departureAt, arrivalAt,
+        fareMinor, currency, seatCapacity]
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 40
+        travelDate:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+        origin:
+          type: string
+          minLength: 1
+          maxLength: 120
+        destination:
+          type: string
+          minLength: 1
+          maxLength: 120
+        departureAt:
+          type: string
+          format: date-time
+        arrivalAt:
+          type: string
+          format: date-time
+        fareMinor:
+          type: integer
+          format: int64
+          minimum: 0
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+          description: Accepted values are TBD.
+        seatCapacity:
+          type: integer
+          minimum: 1
+          maximum: 100
+        active:
+          type: boolean
+          default: true
+
+    UpdateJourneyRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: >-
+        Only supplied fields are changed. Fare changes do not affect existing
+        bookings; capacity may not fall below seats already held or confirmed.
+      properties:
+        origin:
+          type: string
+          minLength: 1
+          maxLength: 120
+        destination:
+          type: string
+          minLength: 1
+          maxLength: 120
+        departureAt:
+          type: string
+          format: date-time
+        arrivalAt:
+          type: string
+          format: date-time
+        fareMinor:
+          type: integer
+          format: int64
+          minimum: 0
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+        seatCapacity:
+          type: integer
+          minimum: 1
+          maximum: 100
+        active:
+          type: boolean
+
+    RoleChangeRequest:
+      type: object
+      additionalProperties: false
+      required: [role]
+      properties:
+        role:
+          $ref: '#/components/schemas/Role'
+
+    ErrorItem:
+      type: object
+      additionalProperties: false
+      required: [field, message]
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum:
+                - VALIDATION_ERROR
+                - UNAUTHENTICATED
+                - FORBIDDEN
+                - NOT_FOUND
+                - CONFLICT
+                - IDEMPOTENCY_CONFLICT
+                - INVALID_IDEMPOTENCY_KEY
+                - SEAT_UNAVAILABLE
+                - DUPLICATE_EMAIL
+                - INVALID_BOOKING_STATE
+                - EXPIRED_RESERVATION
+                - JOURNEY_HAS_BOOKINGS
+                - CAPACITY_BELOW_IN_USE
+                - PAYMENT_VERIFICATION_FAILED
+                - PAYMENT_MISMATCH
+                - ROLE_CHANGE_NOT_ALLOWED
+                - RATE_LIMITED
+                - INTERNAL_ERROR
+            message:
+              type: string
+            details:
+              type: array
+              items:
+                $ref: '#/components/schemas/ErrorItem'
