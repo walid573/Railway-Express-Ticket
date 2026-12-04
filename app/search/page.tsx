@@ -17,7 +17,7 @@ export default function SearchPage() {
         <ArrowLeft className="size-4" />
         Back to home
       </Link>
-       
+      
       <section aria-labelledby="search-heading" className="space-y-10 md:space-y-12">
         <header className="text-center max-w-3xl mx-auto">
           <h1 id="search-heading" className={cn(
@@ -30,13 +30,13 @@ export default function SearchPage() {
             Find your perfect journey across Bangladesh
           </p>
         </header>
-
+        
         <div className="space-y-8 md:space-y-10">
           {/* Search Form Card */}
           <div className="bg-white rounded-2xl border border-border/50 p-6 md:p-8 shadow-sm">
             <TicketSearchWrapper />
           </div>
-
+          
           {/* Results */}
           <Suspense fallback={
             <div className="animate-pulse space-y-6">
