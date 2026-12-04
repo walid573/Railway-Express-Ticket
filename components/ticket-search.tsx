@@ -1,9 +1,37 @@
+"use client"
+
+import { useState, FormEvent } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import { Button } from "@/components/ui/button"
 
 const inputClass =
   "min-h-11 w-full rounded-[6px] border border-input bg-white px-3 text-sm text-foreground transition-colors duration-100 placeholder:text-muted-foreground hover:border-muted-foreground/50"
 
 export function TicketSearch() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  
+  const [formData, setFormData] = useState({
+    from: searchParams?.get("from") || "",
+    to: searchParams?.get("to") || "",
+    departureDate: searchParams?.get("departureDate") || "",
+    passengers: searchParams?.get("passengers") || "1",
+  })
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }))
+  }
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    const params = new URLSearchParams()
+    if (formData.from) params.set("from", formData.from)
+    if (formData.to) params.set("to", formData.to)
+    if (formData.departureDate) params.set("departureDate", formData.departureDate)
+    if (formData.passengers) params.set("passengers", formData.passengers)
+    router.push(`/search?${params.toString()}`)
+  }
+
   return (
     <section
       id="ticket-search"
@@ -22,7 +50,7 @@ export function TicketSearch() {
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.1fr_1.1fr_1fr_0.7fr_auto] lg:items-end">
+      <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.1fr_1.1fr_1fr_0.7fr_auto] lg:items-end">
         <div className="flex flex-col gap-2">
           <label htmlFor="from" className="text-sm font-medium text-foreground">
             From
@@ -34,6 +62,8 @@ export function TicketSearch() {
             placeholder="Departure station"
             autoComplete="off"
             className={inputClass}
+            value={formData.from}
+            onChange={handleInputChange}
           />
         </div>
 
@@ -48,6 +78,8 @@ export function TicketSearch() {
             placeholder="Arrival station"
             autoComplete="off"
             className={inputClass}
+            value={formData.to}
+            onChange={handleInputChange}
           />
         </div>
 
@@ -60,9 +92,11 @@ export function TicketSearch() {
           </label>
           <input
             id="departure-date"
-            name="departure-date"
+            name="departureDate"
             type="date"
             className={`${inputClass} [color-scheme:light]`}
+            value={formData.departureDate}
+            onChange={handleInputChange}
           />
         </div>
 
@@ -80,16 +114,18 @@ export function TicketSearch() {
             min={1}
             defaultValue={1}
             className={`${inputClass} tabular-nums`}
+            value={formData.passengers}
+            onChange={handleInputChange}
           />
         </div>
 
         <Button
-          type="button"
+          type="submit"
           className="min-h-11 rounded-[6px] bg-primary px-6 text-sm font-semibold text-white transition-colors duration-100 hover:bg-[var(--primary-hover)]"
         >
           Search trains
         </Button>
-      </div>
+      </form>
     </section>
   )
 }

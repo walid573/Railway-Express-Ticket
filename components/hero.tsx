@@ -5,7 +5,7 @@ import Link from "next/link"
 import { motion, useReducedMotion, type Variants } from "motion/react"
 import { Check } from "lucide-react"
 
-import { TicketSearch } from "@/components/ticket-search"
+import { TicketSearchWrapper } from "@/components/ticket-search-wrapper"
 import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
@@ -193,7 +193,7 @@ export function Hero() {
           </motion.div>
 
           <motion.div variants={rise} className="min-w-0 lg:col-span-2">
-            <TicketSearch />
+            <TicketSearchWrapper />
           </motion.div>
         </motion.div>
       </div>
