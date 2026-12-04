@@ -2,7 +2,9 @@
 
 import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
+import { Suspense } from "react"
 import { TicketSearchWrapper } from "@/components/ticket-search-wrapper"
+import { SearchResults } from "@/components/search-results"
 
 export default function SearchPage() {
   return (
@@ -22,8 +24,11 @@ export default function SearchPage() {
           </p>
         </header>
 
-        <div className="rounded-lg border border-border bg-white p-6 md:p-8">
+        <div className="rounded-lg border border-border bg-white p-6 md:p-8 space-y-6">
           <TicketSearchWrapper />
+          <Suspense fallback={<div className="animate-pulse space-y-4"><div className="h-20 bg-muted rounded" /><div className="h-40 bg-muted rounded" /></div>}>
+            <SearchResults />
+          </Suspense>
         </div>
       </section>
     </div>
