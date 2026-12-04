@@ -1,0 +1,31 @@
+import { z } from 'zod';
+
+const objectId = /^[a-fA-F0-9]{24}$/;
+
+export const registerSchema = z
+  .object({
+    email: z.string().trim().toLowerCase().email().max(254),
+    password: z.string().min(8).max(128),
+  })
+  .strict();
+
+export const loginSchema = z
+  .object({
+    email: z.string().trim().toLowerCase().email().max(254),
+    password: z.string().min(1).max(128),
+  })
+  .strict();
+
+export const bookingIdParamSchema = z.object({
+  bookingId: z.string().regex(objectId),
+});
+
+export const journeyIdParamSchema = z.object({
+  journeyId: z.string().regex(objectId),
+});
+
+export const updateUserRoleSchema = z
+  .object({
+    role: z.enum(['passenger', 'operator', 'admin']),
+  })
+  .strict();
