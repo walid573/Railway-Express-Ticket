@@ -64,6 +64,8 @@ export function TicketSearch() {
             className={inputClass}
             value={formData.from}
             onChange={handleInputChange}
+            required
+            aria-required="true"
           />
         </div>
 
@@ -80,6 +82,8 @@ export function TicketSearch() {
             className={inputClass}
             value={formData.to}
             onChange={handleInputChange}
+            required
+            aria-required="true"
           />
         </div>
 
@@ -97,6 +101,8 @@ export function TicketSearch() {
             className={`${inputClass} [color-scheme:light]`}
             value={formData.departureDate}
             onChange={handleInputChange}
+            required
+            aria-required="true"
           />
         </div>
 
@@ -116,6 +122,8 @@ export function TicketSearch() {
             className={`${inputClass} tabular-nums`}
             value={formData.passengers}
             onChange={handleInputChange}
+            required
+            aria-required="true"
           />
         </div>
 
