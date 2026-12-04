@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { Eye, EyeOff } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -19,8 +19,14 @@ function safeDestination(value: string | null) {
   return value
 }
 
-export function LoginForm() {
+interface LoginFormProps {
+  signupUrl?: string
+}
+
+export function LoginForm({ signupUrl = "/signup" }: LoginFormProps) {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const next = searchParams?.get("next") || "/"
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
@@ -63,7 +69,6 @@ export function LoginForm() {
       })
       setAccessToken(result.accessToken)
       window.dispatchEvent(new Event("storage"))
-      const next = new URLSearchParams(window.location.search).get("next")
       router.push(safeDestination(next))
     } catch {
       setFormError(genericError)
@@ -176,7 +181,7 @@ export function LoginForm() {
       <p className="mt-6 text-sm text-muted-foreground">
         New to Railway Express?{" "}
         <Link
-          href="/signup"
+          href={signupUrl}
           className="inline-flex min-h-11 items-center font-semibold text-primary transition-colors duration-100 hover:text-[var(--primary-hover)] hover:underline"
         >
           Create an account

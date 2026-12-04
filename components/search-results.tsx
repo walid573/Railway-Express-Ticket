@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { Loader2, Train, FilterX, ArrowRight, Clock, MapPin, DollarSign, Users } from "lucide-react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { getJourneys, searchJourneys, type Journey } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -69,28 +68,35 @@ export function SearchResults() {
 
   if (loading) {
     return (
-      <div className="space-y-4">
-        <Card>
-          <CardHeader className="flex items-center justify-between">
-            <CardTitle className="flex items-center gap-2">
-              <Train className="size-5" />
-              Available Trains
-            </CardTitle>
-            <Loader2 className="size-5 animate-spin text-primary" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-muted-foreground">—</div>
-            <p className="text-sm text-muted-foreground">Loading train data...</p>
-          </CardContent>
-        </Card>
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+              <Train className="size-5 text-primary" />
+            </div>
+            <div>
+              <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground">Available Trains</h2>
+              <p className="text-sm text-muted-foreground">Loading train data...</p>
+            </div>
+          </div>
+          <Loader2 className="size-6 animate-spin text-primary" />
+        </div>
         {/* Skeleton rows */}
-        <div className="space-y-3">
+        <div className="space-y-4">
           {[...Array(5)].map((_, i) => (
-            <div key={i} className="animate-pulse flex items-center gap-4 p-4 border border-border rounded-lg bg-white">
-              <div className="h-12 w-12 bg-muted rounded" />
-              <div className="flex-1 space-y-2">
-                <div className="h-4 bg-muted rounded w-1/4" />
-                <div className="h-3 bg-muted rounded w-1/2" />
+            <div key={i} className="animate-pulse rounded-xl border border-border/50 bg-white p-5">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-muted" />
+                <div className="flex-1 space-y-3">
+                  <div className="h-5 bg-muted rounded w-1/4" />
+                  <div className="h-4 bg-muted rounded w-1/2" />
+                  <div className="flex gap-4">
+                    <div className="h-4 bg-muted rounded w-24" />
+                    <div className="h-4 bg-muted rounded w-28" />
+                    <div className="h-4 bg-muted rounded w-20" />
+                  </div>
+                </div>
+                <div className="w-24 h-10 bg-muted rounded-lg" />
               </div>
             </div>
           ))}
@@ -101,135 +107,147 @@ export function SearchResults() {
 
   if (error) {
     return (
-      <Card className="border-destructive">
-        <CardContent className="pt-6">
-          <div className="text-center text-destructive">
-            <p>Failed to load trains: {error}</p>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="rounded-xl border border-destructive/50 bg-destructive/5 p-8 text-center">
+        <div className="w-14 h-14 rounded-full bg-destructive/10 flex items-center justify-center mx-auto mb-4">
+          <Train className="size-7 text-destructive" />
+        </div>
+        <h3 className="font-heading text-lg font-semibold text-foreground mb-2">Failed to load trains</h3>
+        <p className="text-muted-foreground mb-4">{error}</p>
+        <Button variant="outline" onClick={() => window.location.reload()}>Retry</Button>
+      </div>
     )
   }
 
   return (
-    <div className="space-y-4">
-      {/* Train Count Card */}
-      <Card>
-        <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <CardTitle className="flex items-center gap-2">
-            <Train className="size-5" />
-            Available Trains
-          </CardTitle>
-          {filtersApplied && (
-            <Button variant="outline" size="sm" onClick={clearFilters} className="gap-2">
-              <FilterX className="size-4" />
-              Clear filters
-            </Button>
-          )}
-        </CardHeader>
-        <CardContent className="pt-0">
-          <div className="flex items-baseline gap-2">
-            <span className="text-4xl font-bold text-foreground">{journeys.length}</span>
-            <span className="text-muted-foreground">
-              {filtersApplied ? "trains match your search" : "trains found"}
-            </span>
+    <div className="space-y-6">
+      {/* Train Count Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5 rounded-xl bg-white border border-border/50">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+            <Train className="size-5 text-primary" />
+          </div>
+          <div>
+            <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground">
+              {journeys.length} {journeys.length === 1 ? "train" : "trains"} 
+              {filtersApplied ? "match your search" : "found"}
+            </h2>
+            {filtersApplied && (
+              <p className="text-sm text-muted-foreground mt-1">
+                From <span className="font-medium text-foreground">{filters.from}</span> to <span className="font-medium text-foreground">{filters.to}</span> on <span className="font-medium text-foreground">{filters.departureDate}</span>
+              </p>
+            )}
+            {!filtersApplied && (
+              <p className="text-sm text-muted-foreground mt-1">Showing all available trains. Use the search form above to filter results.</p>
+            )}
           </div>
           {filtersApplied && (
-            <p className="mt-1 text-sm text-muted-foreground">
-              From {filters.from} to {filters.to} on {filters.departureDate}
-            </p>
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={clearFilters} 
+              className="gap-2 h-9 px-3"
+            >
+              <FilterX className="size-3.5" />
+              Clear
+            </Button>
           )}
-          {!filtersApplied && (
-            <p className="mt-1 text-sm text-muted-foreground">
-              Showing all available trains. Use the search form above to filter results.
-            </p>
-          )}
-        </CardContent>
-      </Card>
+        </div>
 
       {/* Train List */}
-      <Card>
-        <CardContent className="pt-0">
-          {journeys.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
-              <Train className="mx-auto size-12 mb-4 text-muted-foreground/50" />
-              <p className="text-lg font-medium mb-2">
-                {filtersApplied ? "No trains match your search" : "No trains available at the moment"}
-              </p>
-              {filtersApplied && (
-                <p className="text-sm">Try adjusting your search criteria or <Button variant="link" size="sm" onClick={clearFilters}>clear filters</Button></p>
-              )}
+      <div className="rounded-xl border border-border/50 bg-white overflow-hidden">
+        {journeys.length === 0 ? (
+          <div className="py-16 text-center">
+            <div className="w-16 h-16 rounded-full bg-muted/50 flex items-center justify-center mx-auto mb-4">
+              <Train className="size-8 text-muted-foreground/50" />
             </div>
-          ) : (
-            <div className="divide-y divide-border">
-              {journeys.map((journey) => (
-                <div 
-                  key={journey._id} 
-                  className={cn(
-                    "flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 transition-colors cursor-pointer",
-                    "hover:bg-muted/30 border-l-4 border-transparent hover:border-primary"
-                  )}
-                  onClick={() => handleSelectTrain(journey)}
-                >
-                  <div className="flex items-center gap-4 min-w-0 flex-1">
-                    <div className="flex-shrink-0 w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center">
-                      <Train className="size-6 text-primary" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono text-sm font-semibold text-foreground">{journey.code}</span>
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
-                          {journey.currency}
-                        </span>
-                        <span className={cn(
-                          "text-xs px-2 py-0.5 rounded-full",
-                          journey.active 
-                            ? "bg-green-100 text-green-800" 
-                            : "bg-gray-100 text-gray-800"
-                        )}>
-                          {journey.active ? "Active" : "Inactive"}
-                        </span>
-                      </div>
-                      <div className="mt-2 flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
-                        <span className="flex items-center gap-1">
-                          <MapPin className="size-3.5" />
-                          {journey.origin} → {journey.destination}
-                        </span>
-                        <span className="flex items-center gap-1 font-mono">
-                          <Clock className="size-3.5" />
-                          {new Date(journey.departureAt).toLocaleDateString()} · {new Date(journey.departureAt).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}
-                        </span>
-                        <span className="flex items-center gap-1 font-semibold text-foreground">
-                          <DollarSign className="size-3.5" />
-                          {new Intl.NumberFormat("en-US", { style: "currency", currency: journey.currency, minimumFractionDigits: 2 }).format(journey.fareMinor / 100)}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Users className="size-3.5" />
-                          {journey.seatCapacity} seats
-                        </span>
-                      </div>
-                    </div>
+            <h3 className="font-heading text-lg font-semibold text-foreground mb-2">
+              {filtersApplied ? "No trains match your search" : "No trains available at the moment"}
+            </h3>
+            <p className="text-muted-foreground mb-4 max-w-sm mx-auto">
+              {filtersApplied 
+                ? "Try adjusting your search criteria or search for a different date." 
+                : "There are currently no active trains in the system."}
+            </p>
+            {filtersApplied && (
+              <Button variant="outline" size="sm" onClick={clearFilters} className="gap-2">
+                <FilterX className="size-3.5" />
+                Clear filters
+              </Button>
+            )}
+          </div>
+        ) : (
+          <div className="divide-y divide-border/50">
+            {journeys.map((journey) => (
+              <div 
+                key={journey._id} 
+                className={cn(
+                  "flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5 transition-all duration-200 cursor-pointer",
+                  "hover:bg-primary/5 border-l-4 border-transparent hover:border-primary"
+                )}
+                onClick={() => handleSelectTrain(journey)}
+              >
+                <div className="flex items-center gap-4 min-w-0 flex-1">
+                  <div className="flex-shrink-0 w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center">
+                    <Train className="size-6 text-primary" />
                   </div>
-                  <div className="flex items-center gap-2 sm:ml-4 self-center">
-                    <Button 
-                      variant="default" 
-                      size="sm" 
-                      className="gap-2 whitespace-nowrap"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        handleSelectTrain(journey)
-                      }}
-                    >
-                      <ArrowRight className="size-4" />
-                      Select
-                    </Button>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-heading font-semibold text-base text-foreground">{journey.code}</span>
+                      <span className="text-xs px-2 py-1 rounded-full bg-muted text-muted-foreground font-medium">
+                        {journey.currency}
+                      </span>
+                      <span className={cn(
+                        "text-xs px-2 py-1 rounded-full font-medium",
+                        journey.active 
+                          ? "bg-green-100 text-green-700" 
+                          : "bg-gray-100 text-gray-600"
+                      )}>
+                        {journey.active ? "Active" : "Inactive"}
+                      </span>
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
+                      <span className="flex items-center gap-1.5 font-medium text-foreground">
+                        <MapPin className="size-3.5" />
+                        <span className="truncate max-w-[200px]">{journey.origin} → {journey.destination}</span>
+                      </span>
+                      <span className="flex items-center gap-1.5 font-mono tabular-nums">
+                        <Clock className="size-3.5" />
+                        {new Date(journey.departureAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · {new Date(journey.departureAt).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}
+                      </span>
+                      <span className="flex items-center gap-1.5 font-semibold text-foreground">
+                        <DollarSign className="size-3.5 text-primary" />
+                        {new Intl.NumberFormat("en-US", { style: "currency", currency: journey.currency, minimumFractionDigits: 2 }).format(journey.fareMinor / 100)}
+                      </span>
+                      <span className="flex items-center gap-1.5 hidden sm:flex">
+                        <Users className="size-3.5" />
+                        {journey.seatCapacity} seats
+                      </span>
+                    </div>
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                <div className="flex items-center gap-2 sm:ml-4 self-center">
+                  <Button 
+                    variant="default" 
+                    size="sm" 
+                    className={cn(
+                      "gap-2 whitespace-nowrap h-9 px-4",
+                      "bg-primary hover:bg-primary/90 text-primary-foreground"
+                    )}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      handleSelectTrain(journey)
+                    }}
+                  >
+                    <ArrowRight className="size-3.5" />
+                    Select
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
+  </div>
   )
 }

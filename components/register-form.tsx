@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react"
 import Link from "next/link"
+import { useRouter, useSearchParams } from "next/navigation"
 import { Eye, EyeOff } from "lucide-react"
 
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -43,7 +44,14 @@ function validate(values: FormValues): FieldErrors {
   return errors
 }
 
-export function RegisterForm() {
+interface RegisterFormProps {
+  loginUrl?: string
+}
+
+export function RegisterForm({ loginUrl = "/login" }: RegisterFormProps) {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const next = searchParams?.get("next") || "/"
   const [values, setValues] = useState<FormValues>(emptyValues)
   const [errors, setErrors] = useState<FieldErrors>({})
   const [status, setStatus] = useState<Status>("idle")
@@ -78,7 +86,8 @@ export function RegisterForm() {
         email: values.email.trim().toLowerCase(),
         password: values.password,
       })
-      setStatus("success")
+      // After successful registration, redirect to login with next parameter
+      router.push(`${loginUrl}?next=${encodeURIComponent(next)}`)
     } catch (error) {
       setStatus("error")
       setFormError(
