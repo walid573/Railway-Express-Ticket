@@ -1,14 +1,32 @@
-import { Geist, Geist_Mono } from "next/font/google"
+import {
+  Andika,
+  Atkinson_Hyperlegible,
+  Fragment_Mono,
+} from "next/font/google"
 
 import "./globals.css"
-import { ThemeProvider } from "@/components/theme-provider"
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/utils"
+import { SessionProvider } from "@/components/session-provider"
 
-const geist = Geist({subsets:['latin'],variable:'--font-sans'})
-
-const fontMono = Geist_Mono({
+const headingFont = Atkinson_Hyperlegible({
   subsets: ["latin"],
-  variable: "--font-mono",
+  weight: ["400", "700"],
+  variable: "--font-atkinson",
+  display: "swap",
+})
+
+const bodyFont = Andika({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  variable: "--font-andika",
+  display: "swap",
+})
+
+const monoFont = Fragment_Mono({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-fragment",
+  display: "swap",
 })
 
 export default function RootLayout({
@@ -20,10 +38,16 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={cn("antialiased", fontMono.variable, "font-sans", geist.variable)}
+      className={cn(
+        "antialiased",
+        headingFont.variable,
+        bodyFont.variable,
+        monoFont.variable,
+        "font-sans"
+      )}
     >
       <body>
-        <ThemeProvider>{children}</ThemeProvider>
+        <SessionProvider>{children}</SessionProvider>
       </body>
     </html>
   )
