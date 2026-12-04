@@ -67,6 +67,11 @@ const updateJourney = async (id: string, data: UpdateJourneyData): Promise<Journ
   return result;
 };
 
+const deleteJourney = async (id: string): Promise<boolean> => {
+  const result = await journeyCollection.deleteOne({ _id: new ObjectId(id) });
+  return result.deletedCount === 1;
+};
+
 export default {
   getAllJourneys,
   getActiveJourneys,
@@ -75,4 +80,5 @@ export default {
   getJourneysByCreator,
   createJourney,
   updateJourney,
+  deleteJourney,
 };

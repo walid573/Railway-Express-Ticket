@@ -85,6 +85,15 @@ const updateJourney = async (req: Request, res: Response) => {
   res.json({ data: journey });
 };
 
+const deleteJourney = async (req: Request, res: Response) => {
+  const deleted = await journeysService.deleteJourney(String(req.params.id));
+  if (!deleted) {
+    res.status(404).json({ error: { code: "NOT_FOUND", message: "Journey not found" } });
+    return;
+  }
+  res.status(204).send();
+};
+
 export default {
   getAllJourneys,
   getActiveJourneys,
@@ -92,4 +101,5 @@ export default {
   searchJourneys,
   createJourney,
   updateJourney,
+  deleteJourney,
 };
