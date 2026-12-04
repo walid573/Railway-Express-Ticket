@@ -1,38 +1,22 @@
 "use client"
 
 import { useEffect, useState, useCallback } from "react"
-import { useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
-import { Search, Plus, Save, X, Loader2 } from "lucide-react"
+import { Search, Plus, Save, X, Loader2, Trash2, Edit2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
-import { getAccessToken, apiRequest } from "@/lib/api"
-
-interface JourneyData {
-  id: string
-  code: string
-  travelDate: string
-  origin: string
-  destination: string
-  departureAt: string
-  arrivalAt: string
-  fareMinor: number
-  currency: string
-  seatCapacity: number
-  active: boolean
-  createdAt: string
-  updatedAt: string
-}
-
-interface JourneysResponse {
-  journeys: JourneyData[]
-  total: number
-  page: number
-  pageSize: number
-}
+import { 
+  getJourneys, 
+  createJourney, 
+  updateJourney, 
+  deleteJourney,
+  type Journey,
+  type CreateJourneyRequest,
+  type UpdateJourneyRequest 
+} from "@/lib/api"
 
 interface JourneyFormData {
   code: string
@@ -54,14 +38,12 @@ const currencyOptions = [
 ]
 
 export function OperatorJourneysClient() {
-  const router = useRouter()
-  const [journeys, setJourneys] = useState<JourneyData[]>([])
+  const [journeys, setJourneys] = useState<Journey[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState("")
-  const [currentPage, setCurrentPage] = useState(1)
-  const [totalPages, setTotalPages] = useState(1)
   const [showCreateForm, setShowCreateForm] = useState(false)
+  const [editingJourney, setEditingJourney] = useState<Journey | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
   const [formData, setFormData] = useState<JourneyFormData>({
@@ -79,61 +61,28 @@ export function OperatorJourneysClient() {
 
   const [formErrors, setFormErrors] = useState<Record<string, string>>({})
 
-  const pageSize = 10
+  const fetchJourneys = useCallback(async () => {
+    setLoading(true)
+    setError(null)
 
-  const fetchJourneys = useCallback(async (): Promise<JourneysResponse | undefined> => {
-    const token = getAccessToken()
-    if (!token) {
-      router.push("/login?next=/dashboard/operator/journeys")
-      return undefined
+    try {
+      const response = await getJourneys()
+      setJourneys(response.data ?? [])
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to fetch journeys")
+    } finally {
+      setLoading(false)
     }
-
-    const response = await apiRequest<JourneysResponse>(
-      `/operator/journeys?page=${currentPage}&pageSize=${pageSize}&search=${encodeURIComponent(searchQuery)}`,
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      }
-    )
-
-    return response
-  }, [currentPage, searchQuery, router])
+  }, [])
 
   useEffect(() => {
-    let mounted = true
-
-    const loadJourneys = async () => {
-      setLoading(true)
-      setError(null)
-
-      try {
-        const response = await fetchJourneys()
-        if (mounted && response) {
-          setJourneys(response.journeys ?? [])
-          setTotalPages(Math.ceil((response.total ?? 0) / pageSize))
-        }
-      } catch (err) {
-        if (mounted) {
-          setError(err instanceof Error ? err.message : "Failed to fetch journeys")
-        }
-      } finally {
-        if (mounted) {
-          setLoading(false)
-        }
-      }
-    }
-
-    loadJourneys()
-
-    return () => {
-      mounted = false
-    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchJourneys()
   }, [fetchJourneys])
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
-    setCurrentPage(1)
+    // Search is handled server-side if needed
   }
 
   const validateForm = (): boolean => {
@@ -164,9 +113,6 @@ export function OperatorJourneysClient() {
     
     setSubmitting(true)
     try {
-      const token = getAccessToken()
-      if (!token) return
-
       // Combine date and time for departureAt and arrivalAt
       const departureAt = new Date(`${formData.travelDate}T${formData.departureTime}`)
       const arrivalAt = new Date(`${formData.travelDate}T${formData.arrivalTime}`)
@@ -177,20 +123,36 @@ export function OperatorJourneysClient() {
         return
       }
 
-      const payload = {
-        ...formData,
+      const payload: CreateJourneyRequest = {
+        code: formData.code,
+        travelDate: formData.travelDate,
+        origin: formData.origin,
+        destination: formData.destination,
         departureAt: departureAt.toISOString(),
         arrivalAt: arrivalAt.toISOString(),
+        fareMinor: formData.fareMinor,
+        currency: formData.currency,
+        seatCapacity: formData.seatCapacity,
+        active: formData.active,
       }
 
-      await apiRequest("/operator/journeys", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
-      })
+      if (editingJourney) {
+        const updatePayload: UpdateJourneyRequest = {
+          code: formData.code,
+          travelDate: formData.travelDate,
+          origin: formData.origin,
+          destination: formData.destination,
+          departureAt: departureAt.toISOString(),
+          arrivalAt: arrivalAt.toISOString(),
+          fareMinor: formData.fareMinor,
+          currency: formData.currency,
+          seatCapacity: formData.seatCapacity,
+          active: formData.active,
+        }
+        await updateJourney(editingJourney._id, updatePayload)
+      } else {
+        await createJourney(payload)
+      }
 
       // Reset form and close
       setFormData({
@@ -207,18 +169,66 @@ export function OperatorJourneysClient() {
       })
       setFormErrors({})
       setShowCreateForm(false)
+      setEditingJourney(null)
       
       // Refresh journeys
-      const response = await fetchJourneys()
-      if (response) {
-        setJourneys(response.journeys ?? [])
-        setTotalPages(Math.ceil((response.total ?? 0) / pageSize))
-      }
+      await fetchJourneys()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create journey")
+      setError(err instanceof Error ? err.message : editingJourney ? "Failed to update journey" : "Failed to create journey")
     } finally {
       setSubmitting(false)
     }
+  }
+
+  const handleEdit = (journey: Journey) => {
+    // Parse the ISO strings to extract date and time
+    const departureDate = new Date(journey.departureAt)
+    const arrivalDate = new Date(journey.arrivalAt)
+    
+    setFormData({
+      code: journey.code,
+      travelDate: journey.travelDate,
+      origin: journey.origin,
+      destination: journey.destination,
+      departureTime: departureDate.toTimeString().slice(0, 5),
+      arrivalTime: arrivalDate.toTimeString().slice(0, 5),
+      fareMinor: journey.fareMinor,
+      currency: journey.currency,
+      seatCapacity: journey.seatCapacity,
+      active: journey.active,
+    })
+    setEditingJourney(journey)
+    setShowCreateForm(true)
+    setFormErrors({})
+  }
+
+  const handleDelete = async (journey: Journey) => {
+    if (!confirm(`Are you sure you want to delete journey ${journey.code}?`)) return
+    
+    try {
+      await deleteJourney(journey._id)
+      await fetchJourneys()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete journey")
+    }
+  }
+
+  const handleNewJourney = () => {
+    setFormData({
+      code: "",
+      travelDate: new Date().toISOString().split("T")[0],
+      origin: "",
+      destination: "",
+      departureTime: "08:00",
+      arrivalTime: "12:00",
+      fareMinor: 50000,
+      currency: "BDT",
+      seatCapacity: 50,
+      active: true,
+    })
+    setEditingJourney(null)
+    setShowCreateForm(true)
+    setFormErrors({})
   }
 
   const formatCurrency = (amount: number, currency: string) => {
@@ -280,7 +290,7 @@ export function OperatorJourneysClient() {
           </p>
         </div>
         <Button
-          onClick={() => setShowCreateForm(true)}
+          onClick={handleNewJourney}
           className="gap-2"
           size="lg"
         >
@@ -298,20 +308,22 @@ export function OperatorJourneysClient() {
         </div>
       )}
 
-      {/* Create Journey Form Modal */}
+      {/* Create/Edit Journey Form Modal */}
       {showCreateForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={() => setShowCreateForm(false)}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={() => { setShowCreateForm(false); setEditingJourney(null); }}>
           <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-white rounded-xl shadow-xl" onClick={(e) => e.stopPropagation()}>
             <Card className="border-none shadow-none">
               <CardHeader className="border-b">
                 <div className="flex items-center justify-between">
                   <div>
-                    <CardTitle className="text-2xl">Create New Journey</CardTitle>
+                    <CardTitle className="text-2xl">{editingJourney ? "Edit Journey" : "Create New Journey"}</CardTitle>
                     <CardDescription>
-                      Fill in all details to create a new train journey.
+                      {editingJourney 
+                        ? "Update the journey details below."
+                        : "Fill in all details to create a new train journey."}
                     </CardDescription>
                   </div>
-                  <Button variant="ghost" size="icon" onClick={() => setShowCreateForm(false)}>
+                  <Button variant="ghost" size="icon" onClick={() => { setShowCreateForm(false); setEditingJourney(null); }}>
                     <X className="size-5" />
                   </Button>
                 </div>
@@ -470,7 +482,7 @@ export function OperatorJourneysClient() {
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => setShowCreateForm(false)}
+                    onClick={() => { setShowCreateForm(false); setEditingJourney(null); }}
                     disabled={submitting}
                   >
                     Cancel
@@ -478,7 +490,7 @@ export function OperatorJourneysClient() {
                   <Button type="submit" disabled={submitting}>
                     {submitting && <Loader2 className="mr-2 size-4 animate-spin" />}
                     <Save className="size-4" />
-                    Create Journey
+                    {editingJourney ? "Update Journey" : "Create Journey"}
                   </Button>
                 </CardFooter>
               </form>
@@ -529,18 +541,21 @@ export function OperatorJourneysClient() {
                   <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                     Status
                   </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Actions
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {journeys.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-12 text-center text-muted-foreground">
+                    <td colSpan={7} className="px-4 py-12 text-center text-muted-foreground">
                       No journeys found. Create your first journey to get started.
                     </td>
                   </tr>
                 ) : (
                   journeys.map((journey) => (
-                    <tr key={journey.id} className="hover:bg-muted/30 transition-colors">
+                    <tr key={journey._id} className="hover:bg-muted/30 transition-colors">
                       <td className="px-4 py-4">
                         <div>
                           <p className="font-mono text-sm font-medium text-foreground">{journey.code}</p>
@@ -575,39 +590,34 @@ export function OperatorJourneysClient() {
                           {journey.active ? "Active" : "Inactive"}
                         </span>
                       </td>
+                      <td className="px-4 py-4">
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleEdit(journey)}
+                            className="text-muted-foreground hover:text-foreground"
+                            aria-label="Edit journey"
+                          >
+                            <Edit2 className="size-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDelete(journey)}
+                            className="text-muted-foreground hover:text-destructive"
+                            aria-label="Delete journey"
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </div>
+                      </td>
                     </tr>
                   ))
                 )}
               </tbody>
             </table>
           </div>
-
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between border-t border-border px-4 py-3">
-              <p className="text-sm text-muted-foreground">
-                Page {currentPage} of {totalPages}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  disabled={currentPage === 1}
-                >
-                  Previous
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={currentPage === totalPages}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
-          )}
         </CardContent>
       </Card>
     </div>

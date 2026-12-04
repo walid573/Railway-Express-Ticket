@@ -239,3 +239,89 @@ export async function updateUserRole(userId: string, role: "passenger" | "operat
     body: JSON.stringify({ role }),
   })
 }
+
+// Journey/Train types
+export interface Journey {
+  _id: string
+  code: string
+  travelDate: string
+  origin: string
+  destination: string
+  departureAt: string
+  arrivalAt: string
+  fareMinor: number
+  currency: string
+  seatCapacity: number
+  active: boolean
+  createdBy: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreateJourneyRequest {
+  code: string
+  travelDate: string
+  origin: string
+  destination: string
+  departureAt: string
+  arrivalAt: string
+  fareMinor: number
+  currency: string
+  seatCapacity: number
+  active?: boolean
+}
+
+export interface UpdateJourneyRequest {
+  code?: string
+  travelDate?: string
+  origin?: string
+  destination?: string
+  departureAt?: string
+  arrivalAt?: string
+  fareMinor?: number
+  currency?: string
+  seatCapacity?: number
+  active?: boolean
+}
+
+export interface JourneysResponse {
+  data: Journey[]
+}
+
+// Journey/Train API functions
+export async function getJourneys(): Promise<JourneysResponse> {
+  return apiRequest<JourneysResponse>("/journeys")
+}
+
+export async function getActiveJourneys(): Promise<JourneysResponse> {
+  return apiRequest<JourneysResponse>("/journeys/active")
+}
+
+export async function searchJourneys(origin: string, destination: string, date: string): Promise<JourneysResponse> {
+  const params = new URLSearchParams({ origin, destination, date })
+  return apiRequest<JourneysResponse>(`/journeys/search?${params.toString()}`)
+}
+
+export async function getJourneyById(id: string): Promise<{ data: Journey }> {
+  return apiRequest<{ data: Journey }>(`/journeys/${id}`)
+}
+
+export async function createJourney(payload: CreateJourneyRequest): Promise<{ data: Journey }> {
+  return apiRequest<{ data: Journey }>("/journeys", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function updateJourney(id: string, payload: UpdateJourneyRequest): Promise<{ data: Journey }> {
+  return apiRequest<{ data: Journey }>(`/journeys/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function deleteJourney(id: string): Promise<void> {
+  return apiRequest<void>(`/journeys/${id}`, {
+    method: "DELETE",
+  })
+}
