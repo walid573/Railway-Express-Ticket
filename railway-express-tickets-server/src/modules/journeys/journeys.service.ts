@@ -22,8 +22,8 @@ const searchJourneys = async (
 ): Promise<Journey[]> => {
   const cursor = journeyCollection
     .find({
-      origin: { $regex: new RegExp(`^${origin}$`, "i") },
-      destination: { $regex: new RegExp(`^${destination}$`, "i") },
+      origin: { $regex: new RegExp(origin, "i") },
+      destination: { $regex: new RegExp(destination, "i") },
       travelDate,
       active: true,
     })
