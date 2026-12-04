@@ -7,6 +7,7 @@ import {
 import "./globals.css"
 import { cn } from "@/lib/utils"
 import { SessionProvider } from "@/components/session-provider"
+import { Toaster } from "sonner"
 
 const headingFont = Atkinson_Hyperlegible({
   subsets: ["latin"],
@@ -48,6 +49,7 @@ export default function RootLayout({
     >
       <body>
         <SessionProvider>{children}</SessionProvider>
+        <Toaster position="top-right" richColors />
       </body>
     </html>
   )

@@ -9,6 +9,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { 
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog"
+import { toast } from "sonner"
+import { 
   getJourneys, 
   createJourney, 
   updateJourney, 
@@ -40,11 +49,11 @@ const currencyOptions = [
 export function OperatorJourneysClient() {
   const [journeys, setJourneys] = useState<Journey[]>([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState("")
   const [showCreateForm, setShowCreateForm] = useState(false)
   const [editingJourney, setEditingJourney] = useState<Journey | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [deletingJourney, setDeletingJourney] = useState<Journey | null>(null)
 
   const [formData, setFormData] = useState<JourneyFormData>({
     code: "",
@@ -63,13 +72,12 @@ export function OperatorJourneysClient() {
 
   const fetchJourneys = useCallback(async () => {
     setLoading(true)
-    setError(null)
 
     try {
       const response = await getJourneys()
       setJourneys(response.data ?? [])
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to fetch journeys")
+      toast.error(err instanceof Error ? err.message : "Failed to fetch journeys")
     } finally {
       setLoading(false)
     }
@@ -119,7 +127,7 @@ export function OperatorJourneysClient() {
 
       // Validate arrival is after departure
       if (arrivalAt <= departureAt) {
-        setError("Arrival time must be after departure time")
+        toast.error("Arrival time must be after departure time")
         return
       }
 
@@ -150,8 +158,10 @@ export function OperatorJourneysClient() {
           active: formData.active,
         }
         await updateJourney(editingJourney._id, updatePayload)
+        toast.success("Journey updated successfully")
       } else {
         await createJourney(payload)
+        toast.success("Journey created successfully")
       }
 
       // Reset form and close
@@ -174,7 +184,7 @@ export function OperatorJourneysClient() {
       // Refresh journeys
       await fetchJourneys()
     } catch (err) {
-      setError(err instanceof Error ? err.message : editingJourney ? "Failed to update journey" : "Failed to create journey")
+      toast.error(err instanceof Error ? err.message : editingJourney ? "Failed to update journey" : "Failed to create journey")
     } finally {
       setSubmitting(false)
     }
@@ -202,14 +212,22 @@ export function OperatorJourneysClient() {
     setFormErrors({})
   }
 
-  const handleDelete = async (journey: Journey) => {
-    if (!confirm(`Are you sure you want to delete journey ${journey.code}?`)) return
+  const handleDeleteClick = (journey: Journey) => {
+    setDeletingJourney(journey)
+  }
+
+  const confirmDelete = async () => {
+    if (!deletingJourney) return
+    
+    const journeyToDelete = deletingJourney
+    setDeletingJourney(null)
     
     try {
-      await deleteJourney(journey._id)
+      await deleteJourney(journeyToDelete._id)
+      toast.success("Journey deleted successfully")
       await fetchJourneys()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete journey")
+      toast.error(err instanceof Error ? err.message : "Failed to delete journey")
     }
   }
 
@@ -298,15 +316,6 @@ export function OperatorJourneysClient() {
           Create Journey
         </Button>
       </header>
-
-      {error && (
-        <div className="mb-6 rounded-lg border border-red-500 bg-red-50 p-4 text-red-700 text-sm flex items-center justify-between">
-          <span>{error}</span>
-          <Button variant="ghost" size="sm" onClick={() => setError(null)}>
-            <X className="size-4" />
-          </Button>
-        </div>
-      )}
 
       {/* Create/Edit Journey Form Modal */}
       {showCreateForm && (
@@ -499,6 +508,27 @@ export function OperatorJourneysClient() {
         </div>
       )}
 
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={!!deletingJourney} onOpenChange={(open) => !open && setDeletingJourney(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Journey</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete journey <strong>{deletingJourney?.code}</strong>? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeletingJourney(null)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={confirmDelete} disabled={!deletingJourney}>
+              <Trash2 className="mr-2 size-4" />
+              Delete
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Journeys Table */}
       <Card className="overflow-hidden">
         <CardHeader className="flex flex-row items-center justify-between">
@@ -604,7 +634,7 @@ export function OperatorJourneysClient() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => handleDelete(journey)}
+                            onClick={() => handleDeleteClick(journey)}
                             className="text-muted-foreground hover:text-destructive"
                             aria-label="Delete journey"
                           >
