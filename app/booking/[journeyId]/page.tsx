@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { getJourneyById, type Journey } from "@/lib/api"
+import { createBooking, deleteBooking, getJourneyById, type Journey } from "@/lib/api"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { useSession } from "@/components/session-provider"
@@ -88,48 +88,46 @@ export default function BookingPage() {
   }
 
   const handleBooking = async () => {
-    if (!journey) return
-    
+    if (!journey || !user) return
+
     if (passengers < 1 || passengers > journey.seatCapacity) {
       toast.error(`Please select 1-${journey.seatCapacity} passengers`)
       return
     }
 
-    // Validate all passengers have names
-    const missingNames = passengerList.filter((p, i) => i < passengers && !p.name.trim())
-    if (missingNames.length > 0) {
+    const selectedPassengers = passengerList.slice(0, passengers)
+    if (selectedPassengers.some((p) => !p?.name?.trim())) {
       toast.error("Please fill in names for all passengers")
       return
     }
 
     setBooking(true)
+    const createdBookingIds: string[] = []
+
     try {
-      // TODO: Implement actual booking API call
-      // For now, just show success and redirect
-      const passengerData = passengerList.slice(0, passengers).map((p, i) => ({
-        passengerNumber: i + 1,
-        name: p.name,
-        email: p.email,
-        age: p.age,
-        gender: p.gender,
-      }))
-      
-      console.log("Booking data:", {
+      // One booking = one seat = one ticket. Save each passenger separately.
+      for (let i = 0; i < selectedPassengers.length; i++) {
+        const passenger = selectedPassengers[i]!
+        const saved = await createBooking(
+          {
+            journeyId: journey._id,
+            seatNumber: i + 1,
+            passengerName: passenger.name.trim(),
+            passengerEmail: passenger.email?.trim() || user.email,
+          },
+          crypto.randomUUID()
+        )
+        createdBookingIds.push(saved.id)
+      }
+
+      const query = new URLSearchParams({
+        ids: createdBookingIds.join(","),
         journeyId: journey._id,
-        journeyCode: journey.code,
-        passengers: passengerData,
-        totalPrice: (journey.fareMinor * passengers) / 100,
-        currency: journey.currency,
       })
-      
-      toast.success("Booking functionality coming soon!")
-      
-      // Simulate booking delay
-      await new Promise(resolve => setTimeout(resolve, 1000))
-      
-      // Go back to search results
-      router.back()
+      await router.push(`/payment?${query.toString()}`)
     } catch (err) {
+      // Roll back the reservations created so far so seats are not left held.
+      await Promise.allSettled(createdBookingIds.map((id) => deleteBooking(id)))
       toast.error(err instanceof Error ? err.message : "Booking failed")
     } finally {
       setBooking(false)

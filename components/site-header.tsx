@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import Image from "next/image"
 import { Menu, X, LogOut, User, LayoutDashboard } from "lucide-react"
 
@@ -11,7 +12,7 @@ import { useSession } from "@/components/session-provider"
 
 const navigation = [
   { label: "Home", href: "/" },
-  { label: "Search trains", href: "/#ticket-search" },
+  { label: "Search trains", href: "/search" },
   { label: "My bookings", href: "#" },
 ]
 
@@ -102,6 +103,7 @@ function UserMenu({ user, onSignOut }: { user: { email: string; image?: string |
 
 export function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const pathname = usePathname()
   const { user, loading, signOut: handleSignOut } = useSession()
 
   if (loading) {
@@ -137,14 +139,14 @@ export function SiteHeader() {
         </Link>
 
         <nav aria-label="Main" className="ml-8 hidden items-center gap-8 md:flex">
-          {navigation.map((item, index) => (
+          {navigation.map((item) => (
             <Link
               key={item.label}
               href={item.href}
-              aria-current={index === 0 ? "page" : undefined}
+              aria-current={item.href === pathname ? "page" : undefined}
               className={cn(
                 "inline-flex min-h-11 items-center border-b-2 text-sm transition-colors duration-100",
-                index === 0
+                item.href === pathname
                   ? "border-primary font-semibold text-foreground"
                   : "border-transparent text-muted-foreground hover:text-foreground"
               )}
@@ -212,15 +214,15 @@ export function SiteHeader() {
           className="border-t border-border bg-white px-4 pb-5 pt-2 md:hidden"
         >
           <div className="flex flex-col">
-            {navigation.map((item, index) => (
+            {navigation.map((item) => (
               <Link
                 key={item.label}
                 href={item.href}
-                aria-current={index === 0 ? "page" : undefined}
+                aria-current={item.href === pathname ? "page" : undefined}
                 onClick={() => setMenuOpen(false)}
                 className={cn(
                   "flex min-h-11 items-center border-b border-border text-sm",
-                  index === 0
+                  item.href === pathname
                     ? "font-semibold text-foreground"
                     : "text-muted-foreground"
                 )}

@@ -116,6 +116,38 @@ export function SearchResults() {
 
   return (
     <div className="space-y-6">
+      {/* Results summary / active filters */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5 rounded-xl bg-white border border-border/50">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+            <Train className="size-5 text-primary" />
+          </div>
+          <div>
+            <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground">
+              {journeys.length} {journeys.length === 1 ? "train" : "trains"}
+              {filtersApplied ? " match your search" : " found"}
+            </h2>
+            {filtersApplied ? (
+              <p className="text-sm text-muted-foreground mt-1">
+                From <span className="font-medium text-foreground">{filters.from}</span> to{" "}
+                <span className="font-medium text-foreground">{filters.to}</span> on{" "}
+                <span className="font-medium text-foreground">{filters.departureDate}</span>
+              </p>
+            ) : (
+              <p className="text-sm text-muted-foreground mt-1">
+                Showing all available trains. Use the search form above to filter results.
+              </p>
+            )}
+          </div>
+        </div>
+        {filtersApplied && (
+          <Button variant="ghost" size="sm" onClick={clearFilters} className="gap-2 h-9 px-3 self-start sm:self-center">
+            <FilterX className="size-3.5" />
+            Clear filters
+          </Button>
+        )}
+      </div>
+
       <div className="rounded-xl border border-border/50 bg-white overflow-hidden w-full max-w-full">
         {journeys.length === 0 ? (
           <div className="py-16 text-center">

@@ -325,3 +325,61 @@ export async function deleteJourney(id: string): Promise<void> {
     method: "DELETE",
   })
 }
+
+// Booking types
+export type BookingStatus = "RESERVED" | "PAYMENT_FAILED" | "CONFIRMED" | "EXPIRED"
+export type PaymentStatus = "REQUIRES_PAYMENT" | "SUCCEEDED" | "FAILED" | "CANCELED"
+
+export interface Booking {
+  id: string
+  userId: string
+  journeyId: string
+  seatNumber: number
+  passengerName: string
+  passengerEmail: string
+  status: BookingStatus
+  paymentStatus: PaymentStatus
+  amountMinor: number
+  currency: string
+  reservedAt: string
+  expiresAt: string
+  confirmedAt?: string | null
+  version: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreateBookingRequest {
+  journeyId: string
+  seatNumber: number
+  passengerName: string
+  passengerEmail: string
+}
+
+export interface BookingResponse {
+  data: Booking
+}
+
+// Booking API functions
+export async function createBooking(
+  payload: CreateBookingRequest,
+  idempotencyKey?: string
+): Promise<Booking> {
+  const response = await apiRequest<BookingResponse>("/bookings", {
+    method: "POST",
+    headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
+    body: JSON.stringify(payload),
+  })
+  return response.data
+}
+
+export async function getBookingById(id: string): Promise<Booking> {
+  const response = await apiRequest<BookingResponse>(`/bookings/${encodeURIComponent(id)}`)
+  return response.data
+}
+
+export async function deleteBooking(id: string): Promise<void> {
+  return apiRequest<void>(`/bookings/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  })
+}
