@@ -28,6 +28,7 @@ export interface Payment {
 // Data required when creating a payment
 export interface CreatePaymentData {
   bookingId: ObjectId;
+  providerPaymentId?: string;
   amountMinor: number;
   currency: string;
   status?: PaymentStatus;

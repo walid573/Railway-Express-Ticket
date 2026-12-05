@@ -20,6 +20,15 @@ export const bookingIdParamSchema = z.object({
   bookingId: z.string().regex(objectId),
 });
 
+export const createBookingSchema = z
+  .object({
+    journeyId: z.string().regex(objectId),
+    seatNumber: z.number().int().min(1).max(100),
+    passengerName: z.string().trim().min(1).max(120),
+    passengerEmail: z.string().trim().toLowerCase().email().max(254),
+  })
+  .strict();
+
 export const journeyIdParamSchema = z.object({
   journeyId: z.string().regex(objectId),
 });

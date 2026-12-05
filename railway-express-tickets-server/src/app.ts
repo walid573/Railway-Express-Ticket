@@ -11,13 +11,16 @@ app.use(
   cors({
     origin: process.env.CLIENT_ORIGIN ?? 'http://localhost:3000',
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
     credentials: false,
   })
 );
 
 // Better Auth must see the raw request stream, so mount it before express.json().
 app.all('/api/auth/*splat', toNodeHandler(auth));
+
+app.use(express.urlencoded({ extended: true }));
+
 
 app.use(express.json());
 app.use('/api/v1', router);

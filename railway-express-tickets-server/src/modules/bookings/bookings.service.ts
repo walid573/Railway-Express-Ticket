@@ -20,6 +20,20 @@ const getBookingsByJourneyId = async (journeyId: string): Promise<Booking[]> => 
   return cursor.toArray();
 };
 
+const getActiveBookingForSeat = async (journeyId: string, seatNumber: number): Promise<Booking | null> => {
+  return bookingCollection.findOne({
+    journeyId: new ObjectId(journeyId),
+    seatNumber,
+    status: { $in: ["RESERVED", "PAYMENT_FAILED", "CONFIRMED"] },
+    expiresAt: { $gt: new Date() },
+  });
+};
+
+const deleteBooking = async (id: string): Promise<boolean> => {
+  const result = await bookingCollection.deleteOne({ _id: new ObjectId(id) });
+  return result.deletedCount === 1;
+};
+
 const createBooking = async (data: CreateBookingData): Promise<Booking> => {
   const now = new Date();
   const booking: Booking = {
@@ -30,6 +44,7 @@ const createBooking = async (data: CreateBookingData): Promise<Booking> => {
     passengerName: data.passengerName,
     passengerEmail: data.passengerEmail,
     status: "RESERVED",
+    paymentStatus: data.paymentStatus ?? "REQUIRES_PAYMENT",
     amountMinor: data.amountMinor,
     currency: data.currency,
     reservedAt: data.reservedAt,
@@ -81,7 +96,9 @@ export default {
   getBookingById,
   getBookingsByUserId,
   getBookingsByJourneyId,
+  getActiveBookingForSeat,
   createBooking,
+  deleteBooking,
   updateBookingStatus,
   findExpiredReservations,
 };
