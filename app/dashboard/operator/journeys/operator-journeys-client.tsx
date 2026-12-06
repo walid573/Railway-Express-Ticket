@@ -1,9 +1,10 @@
 "use client"
 
 import { useEffect, useState, useCallback } from "react"
+import Link from "next/link"
 import { cn } from "@/lib/utils"
-import { Search, Plus, Save, X, Loader2, Trash2, Edit2 } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Search, Plus, Save, X, Loader2, Trash2, Edit2, Ticket } from "lucide-react"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card"
@@ -622,6 +623,16 @@ export function OperatorJourneysClient() {
                       </td>
                       <td className="px-4 py-4">
                         <div className="flex items-center gap-2">
+                          <Link
+                            href={`/tickets/${journey._id}`}
+                            className={cn(
+                              buttonVariants({ variant: "ghost", size: "icon" }),
+                              "text-muted-foreground hover:text-foreground"
+                            )}
+                            aria-label="View tickets"
+                          >
+                            <Ticket className="size-4" />
+                          </Link>
                           <Button
                             variant="ghost"
                             size="icon"

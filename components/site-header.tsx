@@ -13,7 +13,7 @@ import { useSession } from "@/components/session-provider"
 const navigation = [
   { label: "Home", href: "/" },
   { label: "Search trains", href: "/search" },
-  { label: "My bookings", href: "#" },
+  { label: "My bookings", href: "/dashboard/bookings" },
 ]
 
 function BrandMark() {

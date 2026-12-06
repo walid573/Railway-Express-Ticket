@@ -12,7 +12,7 @@ interface PaymentResultProps {
 export function PaymentResult({ outcome, bookingReference, retryHref }: PaymentResultProps) {
   const success = outcome === "success"
   const cancelled = outcome === "cancel"
-  const primaryHref = success ? "/dashboard" : (retryHref ?? "/dashboard")
+  const primaryHref = success ? "/dashboard/bookings" : (retryHref ?? "/dashboard/bookings")
   const primaryLabel = success ? "View my bookings" : retryHref ? "Try payment again" : "View my bookings"
 
   const accent = success

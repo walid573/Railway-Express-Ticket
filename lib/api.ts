@@ -360,6 +360,10 @@ export interface BookingResponse {
   data: Booking
 }
 
+export interface BookingsResponse {
+  data: Booking[]
+}
+
 // Booking API functions
 export async function createBooking(
   payload: CreateBookingRequest,
@@ -376,6 +380,10 @@ export async function createBooking(
 export async function getBookingById(id: string): Promise<Booking> {
   const response = await apiRequest<BookingResponse>(`/bookings/${encodeURIComponent(id)}`)
   return response.data
+}
+
+export async function getMyBookings(): Promise<BookingsResponse> {
+  return apiRequest<BookingsResponse>("/bookings/my")
 }
 
 export async function deleteBooking(id: string): Promise<void> {

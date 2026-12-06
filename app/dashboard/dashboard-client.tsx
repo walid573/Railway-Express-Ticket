@@ -9,7 +9,7 @@ import Link from "next/link"
 
 const navItems = [
   { label: "Search trains", href: "/#ticket-search", icon: Train },
-  { label: "My bookings", href: "/bookings", icon: Ticket },
+  { label: "My bookings", href: "/dashboard/bookings", icon: Ticket },
   { label: "Profile", href: "/profile", icon: User },
   { label: "Settings", href: "/settings", icon: Settings },
 ] as const

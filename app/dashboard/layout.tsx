@@ -4,8 +4,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
-import { LayoutDashboard, Users, Train, Ticket, User, Settings, Menu, X, CalendarPlus } from "lucide-react"
-import { SiteHeader } from "@/components/site-header"
+import { LayoutDashboard, Users, Train, Ticket, User, Settings, Menu, X, CalendarPlus, Home } from "lucide-react"
 import { useSession } from "@/components/session-provider"
 
 const dashboardNav = [
@@ -41,8 +40,7 @@ export default function DashboardLayout({
 
   return (
     <>
-      <SiteHeader />
-      <div className="flex min-h-[calc(100vh-4rem)]">
+      <div className="flex min-h-screen">
         {/* Mobile sidebar overlay */}
         {sidebarOpen && (
           <div
@@ -62,9 +60,12 @@ export default function DashboardLayout({
         >
           <div className="flex h-full flex-col">
             <div className="flex h-16 items-center gap-3 border-b border-border px-4">
-              <span className="font-heading text-xl font-bold tracking-tight text-foreground">
+              <Link
+                href="/"
+                className="font-heading text-xl font-bold tracking-tight text-foreground hover:text-primary transition-colors duration-100"
+              >
                 Railway Express
-              </span>
+              </Link>
             </div>
 
             <nav className="flex-1 overflow-y-auto p-4 space-y-6" aria-label="Main navigation">
@@ -146,9 +147,16 @@ export default function DashboardLayout({
             </nav>
 
             <div className="border-t border-border p-4">
-              <p className="text-xs text-muted-foreground text-center">
+              <p className="mb-3 text-xs text-muted-foreground text-center">
                 Role: <span className="font-semibold capitalize">{role}</span>
               </p>
+              <Link
+                href="/"
+                className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors duration-100 hover:bg-secondary hover:text-foreground"
+              >
+                <Home className="size-5 shrink-0" aria-hidden="true" />
+                Back to home
+              </Link>
             </div>
           </div>
         </aside>
