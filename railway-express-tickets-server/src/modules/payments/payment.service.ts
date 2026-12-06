@@ -1,5 +1,5 @@
 import { ObjectId } from "mongodb";
-import { paymentCollection, type Payment, type CreatePaymentData } from "./payment.model";
+import { paymentCollection, type Payment, type CreatePaymentData, type PaymentStatus } from "./payment.model";
 
 
 const loadAllPayments = async () => {
@@ -24,4 +24,15 @@ const createPayment = async (data: CreatePaymentData): Promise<Payment> => {
     return payment;
 }
 
-export default { loadAllPayments, createPayment }
+const getPaymentsByProviderId = async (providerPaymentId: string): Promise<Payment[]> => {
+    return paymentCollection.find({ providerPaymentId }).toArray();
+}
+
+const updatePaymentStatusByProviderId = async (providerPaymentId: string, status: PaymentStatus): Promise<void> => {
+    await paymentCollection.updateMany(
+        { providerPaymentId },
+        { $set: { status, updatedAt: new Date() } }
+    );
+}
+
+export default { loadAllPayments, createPayment, getPaymentsByProviderId, updatePaymentStatusByProviderId }

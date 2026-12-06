@@ -90,18 +90,35 @@ paymentRouter.post('/init', async (req,res)=>{
 
 paymentRouter.post('/success', async (req,res)=>{
     console.log('Payment success payload:', JSON.stringify(req.body));
-    const {val_id} = req.body;
+    const clientUrl = process.env.CLIENT_HOST_URL ?? 'http://localhost:3000';
 
-    const validationData = {
-        val_id,
+    try {
+        const validationResponse = await getSSLCommerzInstance().validate({ val_id: req.body?.val_id });
+        console.log('after validation', validationResponse);
+
+        if (validationResponse?.status !== 'VALID') {
+            res.redirect(`${clientUrl}/payment/failure`);
+            return;
+        }
+
+        const tranId = String(validationResponse.tran_id ?? req.body?.tran_id ?? '');
+        if (!tranId) {
+            res.redirect(`${clientUrl}/payment/failure`);
+            return;
+        }
+        const payments = await paymentService.getPaymentsByProviderId(tranId);
+        await paymentService.updatePaymentStatusByProviderId(tranId, "SUCCEEDED");
+        await Promise.all(payments.map(payment => bookingsService.updatePaymentStatus(
+            payment.bookingId.toString(),
+            'SUCCEEDED'
+        )));
+        console.log('Updated booking payment statuses for tran_id:', tranId);
+
+        res.redirect(`${clientUrl}/payment/success`);
+    } catch (error) {
+        console.error('Payment validation failed:', error);
+        res.redirect(`${clientUrl}/payment/failure`);
     }
-
-    const validationResponse = await getSSLCommerzInstance().validate(validationData)
-    console.log('after validation', validationResponse);
-
-    if(!validationResponse || validationResponse.status !== 'VALID') {
-    
-    res.redirect(`${process.env.CLIENT_HOST_URL}/payment/success`);
 })
 
 paymentRouter.post('/failure', async (req,res)=>{
@@ -112,4 +129,37 @@ paymentRouter.post('/failure', async (req,res)=>{
 paymentRouter.post('/cancel', async (req,res)=>{
     console.log('Payment cancel payload:', JSON.stringify(req.body));
     res.redirect(`${process.env.CLIENT_HOST_URL}/payment/cancel`);
+})
+paymentRouter.post('/ipn', async (req,res)=>{
+    console.log('Payment IPN payload:', JSON.stringify(req.body));
+    res.sendStatus(200);
+    const clientUrl = process.env.CLIENT_HOST_URL ?? 'http://localhost:3000';
+
+    try {
+        const validationResponse = await getSSLCommerzInstance().validate({ val_id: req.body?.val_id });
+        console.log('after validation', validationResponse);
+
+        if (validationResponse?.status !== 'VALID') {
+            res.redirect(`${clientUrl}/payment/failure`);
+            return;
+        }
+
+        const tranId = String(validationResponse.tran_id ?? req.body?.tran_id ?? '');
+        if (!tranId) {
+            res.redirect(`${clientUrl}/payment/failure`);
+            return;
+        }
+        const payments = await paymentService.getPaymentsByProviderId(tranId);
+        await paymentService.updatePaymentStatusByProviderId(tranId, "SUCCEEDED");
+        await Promise.all(payments.map(payment => bookingsService.updatePaymentStatus(
+            payment.bookingId.toString(),
+            'SUCCEEDED'
+        )));
+        console.log('Updated booking payment statuses for tran_id:', tranId);
+
+        res.redirect(`${clientUrl}/payment/success`);
+    } catch (error) {
+        console.error('Payment validation failed:', error);
+        res.redirect(`${clientUrl}/payment/failure`);
+    }
 })

@@ -40,4 +40,4 @@ export interface UpdatePaymentData {
   status?: PaymentStatus;
 }
 
-export const paymentCollection = db.collection('payments');
+export const paymentCollection = db.collection<Payment>('payments');

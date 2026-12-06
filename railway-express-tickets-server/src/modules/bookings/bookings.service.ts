@@ -1,5 +1,6 @@
 import { bookingCollection, type Booking, type CreateBookingData, type UpdateBookingData, type BookingStatus } from "./bookings.model";
 import { ObjectId } from "mongodb";
+import type { PaymentStatus } from "../payments/payment.model";
 
 const getAllBookings = async (): Promise<Booking[]> => {
   const cursor = bookingCollection.find({});
@@ -91,6 +92,14 @@ const findExpiredReservations = async (): Promise<Booking[]> => {
   return cursor.toArray();
 };
 
+const updatePaymentStatus = async (id: string, paymentStatus: PaymentStatus): Promise<Booking | null> => {
+  return bookingCollection.findOneAndUpdate(
+    { _id: new ObjectId(id) },
+    { $set: { paymentStatus, updatedAt: new Date() }, $inc: { version: 1 } },
+    { returnDocument: "after" }
+  );
+};
+
 export default {
   getAllBookings,
   getBookingById,
@@ -98,6 +107,7 @@ export default {
   getBookingsByJourneyId,
   getActiveBookingForSeat,
   createBooking,
+  updatePaymentStatus,
   deleteBooking,
   updateBookingStatus,
   findExpiredReservations,
