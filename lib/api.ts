@@ -361,6 +361,8 @@ export interface Booking {
   paymentStatus: PaymentStatus
   amountMinor: number
   currency: string
+  /** Shared transaction id for a multi-seat checkout; null when no payment exists yet. */
+  tranId?: string | null
   reservedAt: string
   expiresAt: string
   confirmedAt?: string | null
