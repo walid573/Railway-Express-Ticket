@@ -214,6 +214,26 @@ export interface AdminUsersResponse {
   pageSize: number
 }
 
+export interface AdminDashboardStats {
+  journeys: { total: number; active: number; inactive: number }
+  bookings: {
+    total: number
+    byStatus: Record<string, number>
+    byPaymentStatus: Record<string, number>
+  }
+  payments: {
+    succeeded: {
+      count: number
+      byCurrency: { currency: string; amountMinor: number }[]
+    }
+  }
+}
+
+export async function getAdminStats(): Promise<AdminDashboardStats> {
+  const response = await apiRequest<{ data: AdminDashboardStats }>("/admin/stats")
+  return response.data
+}
+
 export interface UpdateUserRoleRequest {
   role: "passenger" | "operator" | "admin"
 }
@@ -386,8 +406,23 @@ export async function getMyBookings(): Promise<BookingsResponse> {
   return apiRequest<BookingsResponse>("/bookings/my")
 }
 
+export async function getAllBookings(): Promise<BookingsResponse> {
+  return apiRequest<BookingsResponse>("/bookings")
+}
+
+export async function getBookingsByJourneyId(journeyId: string): Promise<BookingsResponse> {
+  return apiRequest<BookingsResponse>(`/bookings/journey/${encodeURIComponent(journeyId)}`)
+}
+
 export async function deleteBooking(id: string): Promise<void> {
   return apiRequest<void>(`/bookings/${encodeURIComponent(id)}`, {
     method: "DELETE",
+  })
+}
+
+export async function sendChatMessage(text: string): Promise<{ msg: string }> {
+  return apiRequest<{ msg: string }>("/chat/general", {
+    method: "POST",
+    body: JSON.stringify({ text }),
   })
 }

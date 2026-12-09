@@ -549,11 +549,11 @@ export function OperatorJourneysClient() {
             />
           </form>
         </CardHeader>
-        <CardContent className="p-0">
+        <CardContent className="max-h-[60vh] overflow-y-auto p-0">
           <div className="overflow-x-auto">
             <table className="w-full" role="grid">
               <thead>
-                <tr className="border-b border-border bg-muted/50">
+                <tr className="sticky top-0 z-10 border-b border-border bg-muted/50">
                   <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                     Service
                   </th>

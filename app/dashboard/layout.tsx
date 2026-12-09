@@ -4,13 +4,14 @@ import { useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
-import { LayoutDashboard, Users, Train, Ticket, User, Settings, Menu, X, CalendarPlus, Home } from "lucide-react"
+import { LayoutDashboard, Users, Train, Ticket, User, Settings, Menu, X, CalendarPlus, Home, MessageCircle } from "lucide-react"
 import { useSession } from "@/components/session-provider"
 
 const dashboardNav = [
   { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
   { label: "Search trains", href: "/#ticket-search", icon: Train },
   { label: "My bookings", href: "/dashboard/bookings", icon: Ticket },
+  { label: "Chat", href: "/dashboard/chat", icon: MessageCircle },
   { label: "Profile", href: "/dashboard/profile", icon: User },
   { label: "Settings", href: "/dashboard/settings", icon: Settings },
 ] as const
@@ -93,7 +94,7 @@ export default function DashboardLayout({
                 </div>
               </div>
 
-              {(role === "operator" || role === "admin") && (
+              {role === "operator" && (
                 <div>
                   <p className="px-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
                     Operator Portal
