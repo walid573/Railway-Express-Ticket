@@ -25,4 +25,19 @@ export interface UpdateUserData {
   passwordHash?: string;
 }
 
+export interface AdminDashboardStats {
+  journeys: { total: number; active: number; inactive: number };
+  bookings: {
+    total: number;
+    byStatus: Record<string, number>;
+    byPaymentStatus: Record<string, number>;
+  };
+  payments: {
+    succeeded: {
+      count: number;
+      byCurrency: { currency: string; amountMinor: number }[];
+    };
+  };
+}
+
 export const userCollection = db.collection<User>("users");

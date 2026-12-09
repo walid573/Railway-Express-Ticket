@@ -11,6 +11,7 @@ router.use(authMiddleware());
 router.post("/", validate(createBookingSchema), bookingsController.createBooking);
 router.get("/", bookingsController.getAllBookings);
 router.get("/my", bookingsController.getMyBookings);
+router.get("/journey/:journeyId", bookingsController.getBookingsByJourneyId);
 router.get("/:id", bookingsController.getBookingById);
 router.delete("/:id", bookingsController.cancelBooking);
 

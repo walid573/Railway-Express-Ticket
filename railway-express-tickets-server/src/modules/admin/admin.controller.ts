@@ -26,8 +26,14 @@ const updateUserRole = async (req: Request, res: Response) => {
   res.json({ user });
 };
 
+const getDashboardStats = async (_req: Request, res: Response) => {
+  const stats = await adminService.getDashboardStats();
+  res.json({ data: stats });
+};
+
 export default {
   getAllUsers,
+  getDashboardStats,
   getUserById,
   updateUserRole,
 };

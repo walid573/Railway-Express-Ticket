@@ -64,6 +64,16 @@ const getMyBookings = async (req: Request, res: Response) => {
   res.json({ data: bookings.map(serializeBooking) });
 };
 
+const getBookingsByJourneyId = async (req: Request, res: Response) => {
+  const journeyId = String(req.params.journeyId);
+  if (!ObjectId.isValid(journeyId)) {
+    res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Invalid journey id" } });
+    return;
+  }
+  const bookings = await bookingsService.getBookingsByJourneyId(journeyId);
+  res.json({ data: bookings.map(serializeBooking) });
+};
+
 /**
  * Create a reservation for a single passenger / single seat.
  * Fare and currency are always derived from the journey, never from the client.
@@ -158,6 +168,7 @@ export default {
   getAllBookings,
   getBookingById,
   getMyBookings,
+  getBookingsByJourneyId,
   createBooking,
   cancelBooking,
 };
