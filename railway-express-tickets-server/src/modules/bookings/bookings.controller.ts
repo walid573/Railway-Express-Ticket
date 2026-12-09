@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { ObjectId } from "mongodb";
 import bookingsService from "./bookings.service";
+import paymentsService from "../payments/payment.service";
 import journeysService from "../journeys/journeys.service";
 import type { Booking } from "./bookings.model";
 
@@ -61,7 +62,22 @@ const getMyBookings = async (req: Request, res: Response) => {
     return;
   }
   const bookings = await bookingsService.getBookingsByUserId(userId);
-  res.json({ data: bookings.map(serializeBooking) });
+  const payments = await paymentsService.getPaymentsByBookingIds(bookings.map((booking) => booking._id));
+  const tranByBookingId = new Map<string, string>();
+  for (const payment of payments) {
+    if (payment.providerPaymentId) {
+      tranByBookingId.set(payment.bookingId.toString(), payment.providerPaymentId);
+    }
+  }
+
+  // One checkout creates one booking per seat; the shared transaction id lets
+  // the client show them as a single booking with multiple passengers.
+  res.json({
+    data: bookings.map((booking) => ({
+      ...serializeBooking(booking),
+      tranId: tranByBookingId.get(booking._id.toString()) ?? null,
+    })),
+  });
 };
 
 const getBookingsByJourneyId = async (req: Request, res: Response) => {

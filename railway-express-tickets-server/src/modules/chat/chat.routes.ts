@@ -1,7 +1,9 @@
 import { Router } from "express";
 import { GoogleGenAI } from "@google/genai";
 import { getGeminiKey } from "@/config/env";
+import { authMiddleware } from "@/shared/middleware/auth";
 import { findRelevantFaqs } from "./faq";
+import { buildChatDataContext } from "./chat-data";
 
 
 export const chatRoutes = Router();
@@ -34,7 +36,7 @@ chatRoutes.get("/general", async (_req, res) => {
 });
 
 
-chatRoutes.post("/general", async (req, res) => {
+chatRoutes.post("/general", authMiddleware(), async (req, res) => {
     try {
         if (!env.gemini_api_key || !env.gemini_ai_model) {
             res.status(500).json({ error: "GEMINI_API_KEY and GEMINI_AI_MODEL must be set" });
@@ -49,11 +51,11 @@ chatRoutes.post("/general", async (req, res) => {
 
         const matches = findRelevantFaqs(text);
         const faqContext = matches.length
-            ? `\n\nInternal FAQ:\n${matches.map((faq, index) => `${index + 1}. Q: ${faq.question}\nA: ${faq.answer}`).join("\n")}`
+            ? `\n\nInternal FAQ (use only this for policy questions):\n${matches.map((faq, index) => `${index + 1}. Q: ${faq.question}\nA: ${faq.answer}`).join("\n")}`
             : "";
-        const instruction = matches.length
-            ? `You are Railway Express support. Answer the user's question using only the Internal FAQ below. Keep it short and do not invent policies that are not listed.${faqContext}`
-            : "You are Railway Express support. Answer the user's question briefly and helpfully.";
+        const dataContext = req.user ? await buildChatDataContext(req.user, text) : "";
+        const dataSection = dataContext ? `\n\n${dataContext}` : "";
+        const instruction = `You are Railway Express support. Answer briefly. Use only the Internal FAQ for policies and only the Verified account data for bookings and transactions. Do not invent policies or ids.${faqContext}${dataSection}`;
 
         const interactions = await ai.interactions.create({
             model: env.gemini_ai_model,

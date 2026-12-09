@@ -28,6 +28,11 @@ const getPaymentsByProviderId = async (providerPaymentId: string): Promise<Payme
     return paymentCollection.find({ providerPaymentId }).toArray();
 }
 
+const getPaymentsByBookingIds = async (bookingIds: ObjectId[]): Promise<Payment[]> => {
+    if (bookingIds.length === 0) return [];
+    return paymentCollection.find({ bookingId: { $in: bookingIds } }).toArray();
+}
+
 const updatePaymentStatusByProviderId = async (providerPaymentId: string, status: PaymentStatus): Promise<void> => {
     await paymentCollection.updateMany(
         { providerPaymentId },
@@ -35,4 +40,4 @@ const updatePaymentStatusByProviderId = async (providerPaymentId: string, status
     );
 }
 
-export default { loadAllPayments, createPayment, getPaymentsByProviderId, updatePaymentStatusByProviderId }
+export default { loadAllPayments, createPayment, getPaymentsByProviderId, getPaymentsByBookingIds, updatePaymentStatusByProviderId }
