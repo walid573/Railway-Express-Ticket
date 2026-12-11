@@ -35,6 +35,13 @@ export const journeyIdParamSchema = z.object({
 
 export const updateUserRoleSchema = z
   .object({
+    id: z.string().regex(objectId),
     role: z.enum(['passenger', 'operator', 'admin']),
+  })
+  .strict();
+
+export const paymentInitSchema = z
+  .object({
+    bookingIds: z.array(z.string().regex(objectId)).min(1).max(100),
   })
   .strict();

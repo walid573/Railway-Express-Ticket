@@ -1,33 +1,39 @@
 import { Router } from "express";
 import { randomUUID } from 'node:crypto';
-import { ObjectId } from 'mongodb';
 import paymentController from "./payment.controller";
 import paymentService from "./payment.service";
 import bookingsService from '@/modules/bookings/bookings.service';
+import { authMiddleware, requireRole } from '@/shared/middleware/auth';
+import { validate } from '@/shared/middleware/validation';
+import { paymentInitSchema } from '@/shared/validation/schemas';
+import { UserRole } from '@/shared/types';
 import SSLCommerzPayment from 'sslcommerz-lts';
 import dotenv from 'dotenv';
 dotenv.config();
 
 export const paymentRouter = Router();
 
-paymentRouter.get('/', paymentController.getAllPayments);
+// Payment records are admin-only.
+paymentRouter.get('/', authMiddleware(), requireRole(UserRole.ADMIN), paymentController.getAllPayments);
 
 const getSSLCommerzInstance = () => {
     const sslcz = new SSLCommerzPayment(process.env.SSLCOMMERCE_STORE_ID, process.env.SSLCOMMMERCE_STORE_PASS, process.env.SSLCOMMERCE_STORE_IS_LIVE === 'true');
     return sslcz;
 }
 
-paymentRouter.post('/init', async (req,res)=>{
-     console.log('Payment init payload:', JSON.stringify(req.body));
-     const bookingIds: string[] = Array.isArray(req.body?.bookingIds) ? req.body.bookingIds : [];
-     if (bookingIds.length === 0 || bookingIds.some(id => !ObjectId.isValid(String(id)))) {
-        res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Valid bookingIds are required' } });
+// Any signed-in user can start checkout, but only for their own bookings.
+paymentRouter.post('/init', authMiddleware(), validate(paymentInitSchema), async (req,res)=>{
+     const { bookingIds } = req.body as { bookingIds: string[] };
+
+     const bookings = await Promise.all(bookingIds.map(id => bookingsService.getBookingById(id)));
+     if (bookings.some(booking => !booking)) {
+        res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Booking not found' } });
         return;
      }
 
-     const bookings = await Promise.all(bookingIds.map(id => bookingsService.getBookingById(String(id))));
-     if (bookings.some(booking => !booking)) {
-        res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Booking not found' } });
+     if (req.user?.role !== UserRole.ADMIN &&
+         bookings.some(booking => booking!.userId.toString() !== req.user?.id)) {
+        res.status(403).json({ error: { code: 'FORBIDDEN', message: 'You can only pay for your own bookings' } });
         return;
      }
 

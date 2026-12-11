@@ -1,10 +1,17 @@
 import { userCollection, type User, type UserRole, type CreateUserData, type UpdateUserData, type AdminDashboardStats } from "./admin.model";
-import { ObjectId } from "mongodb";
+import { ObjectId, type Filter } from "mongodb";
 import { journeyCollection } from "../journeys/journeys.model";
 import { bookingCollection } from "../bookings/bookings.model";
 import { paymentCollection } from "../payments/payment.model";
 
 type UserData = Omit<User, "_id"> & { id: string };
+
+// Better Auth stores user ids as hex strings while seeded records use ObjectIds.
+// Match both shapes so admin lookups work for either kind of account.
+const userIdFilter = (id: string): Filter<User> =>
+  ({
+    _id: { $in: ObjectId.isValid(id) ? [id, new ObjectId(id)] : [id] },
+  }) as Filter<User>;
 
 const getAllUsers = async (): Promise<UserData[]> => {
   const cursor = userCollection.find({});
@@ -16,7 +23,7 @@ const getAllUsers = async (): Promise<UserData[]> => {
 };
 
 const getUserById = async (id: string): Promise<UserData | null> => {
-  const user = await userCollection.findOne({ _id: new ObjectId(id) });
+  const user = await userCollection.findOne(userIdFilter(id));
   if (!user) return null;
   return { ...user, id: user._id.toString() };
 };
@@ -27,7 +34,7 @@ const getUserByEmail = async (email: string): Promise<User | null> => {
 
 const updateUserRole = async (id: string, role: UserRole): Promise<UserData | null> => {
   const result = await userCollection.findOneAndUpdate(
-    { _id: new ObjectId(id) },
+    userIdFilter(id),
     { $set: { role, updatedAt: new Date() } },
     { returnDocument: "after" }
   );

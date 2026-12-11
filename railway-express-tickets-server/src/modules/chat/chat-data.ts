@@ -18,9 +18,12 @@ export const detectChatDataIntents = (text: string): ChatDataIntent[] => {
 
   if (
     /\b(latest|last|recent|newest)\s+booking\b/.test(normalized) ||
-    /\bbooking\b.*\b(latest|last|recent|newest|confirmation)\b/.test(normalized) ||
+    /\bbooking\b.{0,80}\b(latest|last|recent|newest|confirmation)\b/.test(normalized) ||
     /\bconfirmation\s*(id|number|code)\b/.test(normalized) ||
-    /\bbooking\s*(id|number)\b/.test(normalized)
+    /\bbooking\s*(id|number)\b/.test(normalized) ||
+    /\bmy\s+bookings?\b/.test(normalized) ||
+    /\bmy\s+tickets?\b/.test(normalized) ||
+    /\b(show|list|view|see|what|which|all)\b.{0,80}\bbookings?\b/.test(normalized)
   ) {
     intents.push("latestBooking");
   }
@@ -29,7 +32,7 @@ export const detectChatDataIntents = (text: string): ChatDataIntent[] => {
     /\btransaction\s*(id|number)?\b/.test(normalized) ||
     /\btran[\s_-]?id\b/.test(normalized) ||
     /\b(last|latest|recent)\s+payment\b/.test(normalized) ||
-    /\bpayment\s*(id|reference|receipt)\b/.test(normalized)
+    /\bpayment\s*(id|reference|receipt|info|information|details)\b/.test(normalized)
   ) {
     intents.push("transaction");
   }
@@ -64,13 +67,24 @@ export const buildChatDataContext = async (user: ChatUser, text: string): Promis
     } else {
       lines.push("- This user has no bookings yet.");
     }
+
+    if (bookings.length > 1) {
+      const recent = bookings
+        .slice(0, 5)
+        .map(
+          (booking) =>
+            `${booking._id.toString()} (seat ${booking.seatNumber}, ${booking.status}, ${booking.paymentStatus ?? "REQUIRES_PAYMENT"})`
+        )
+        .join("; ");
+      lines.push(`- Recent bookings: ${recent}.`);
+    }
   }
 
   if (intents.includes("transaction")) {
     let payment: Payment | null = null;
 
     if (isStaff) {
-      lines.push("- Staff view: the latest payment across the whole system.");
+      lines.push("- Staff view: latest payment info across the whole system.");
       payment = await paymentCollection.findOne({}, { sort: { createdAt: -1 } });
     } else if (bookings.length > 0) {
       const payments = await paymentCollection
